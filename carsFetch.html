@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="hu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Autók kezelése</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        background: #f2f2f2;
+      }
+      header {
+        background: #222;
+        color: #fff;
+        padding: 1rem;
+        text-align: center;
+      }
+      .container {
+        max-width: 1000px;
+        margin: auto;
+        padding: 1rem;
+      }
+      .cars-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 1rem;
+      }
+
+      .card {
+        background: #fff;
+        padding: 1rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .card-title {
+        font-weight: bold;
+        font-size: 1.1rem;
+        margin-bottom: 0.5rem;
+      }
+
+      
+      .card-buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+      }
+      button {
+        padding: 0.5rem 0.7rem;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: background 0.2s;
+      }
+      button:hover {
+        opacity: 0.85;
+      }
+      button.detail {
+        background: #007bff;
+        color: #fff;
+      }
+      button.edit {
+        background: #28a745;
+        color: #fff;
+      }
+      button.delete {
+        background: #dc3545;
+        color: #fff;
+      }
+
+      #add-car-btn {
+        background: #17a2b8;
+        color: #fff;
+        padding: 0.6rem 1rem;
+        border-radius: 6px;
+        font-weight: bold;
+        border: none;
+        cursor: pointer;
+        margin-top: 1rem;
+        transition: background 0.2s;
+      }
+      #add-car-btn:hover {
+        opacity: 0.85;
+      }
+
+      form {
+        background: #fff;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-top: 1rem;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      form input {
+        width: 100%;
+        padding: 0.5rem;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+      }
+      form button {
+        width: auto;
+      }
+      form button.save {
+        background: #007bff;
+        color: #fff;
+      }
+      form button.cancel {
+        background: #6c757d;
+        color: #fff;
+      }
+
+      #car-detail {
+        background: #fff;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-top: 1rem;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      }
+      #car-detail button {
+        background: #007bff;
+        color: #fff;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      @media (max-width: 600px) {
+        .cars-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header><h1>Autók kezelése</h1></header>
+    <div class="container">
+      <div id="car-list" class="cars-grid"></div>
+
+      <div id="car-detail" class="hidden">
+        <h2>Autó részletei</h2>
+        <div id="detail-content"></div>
+        <button onclick="hideDetail()">Vissza</button>
+      </div>
+
+      <form id="car-form" class="hidden">
+        <h2 id="form-title">Új autó hozzáadása</h2>
+        <input type="text" id="model" placeholder="Modell" required />
+        <input type="text" id="brand" placeholder="Márka" />
+        <input type="number" id="year" placeholder="Év" />
+        <div style="display: flex; gap: 0.5rem">
+          <button type="submit" class="save">Mentés</button>
+          <button type="button" class="cancel" onclick="hideForm()">
+            Mégse
+          </button>
+        </div>
+      </form>
+      <button id="add-car-btn">Új autó hozzáadása</button>
+    </div>
+
+    <script>
+      const apiBase = "https://surveys-5jvt.onrender.com/api/cars";
+      let cars = [];
+      let editingId = null;
+
+      const carList = document.getElementById("car-list");
+      const carDetail = document.getElementById("car-detail");
+      const detailContent = document.getElementById("detail-content");
+      const carForm = document.getElementById("car-form");
+      const formTitle = document.getElementById("form-title");
+      const addCarBtn = document.getElementById("add-car-btn");
+
+      async function fetchCars() {
+        try {
+          const res = await fetch(apiBase);
+          if (!res.ok) throw new Error("Hiba a listázás során!");
+          cars = await res.json();
+          renderCars();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      function renderCars() {
+        carList.innerHTML = "";
+        cars.forEach((car, index) => {
+          const card = document.createElement("div");
+          card.className = "card";
+
+          const title = document.createElement("div");
+          title.className = "card-title";
+          title.textContent = car.model;
+          card.appendChild(title);
+
+          const buttons = document.createElement("div");
+          buttons.className = "card-buttons";
+
+          const detailBtn = document.createElement("button");
+          detailBtn.textContent = "Részletek";
+          detailBtn.className = "detail";
+          detailBtn.onclick = (e) => {
+            e.stopPropagation();
+            viewDetail(car.id);
+          };
+          buttons.appendChild(detailBtn);
+
+          if (index >= 4) {
+            const editBtn = document.createElement("button");
+            editBtn.textContent = "Szerkesztés";
+            editBtn.className = "edit";
+            editBtn.onclick = (e) => {
+              e.stopPropagation();
+              showForm(car);
+            };
+            buttons.appendChild(editBtn);
+
+            const delBtn = document.createElement("button");
+            delBtn.textContent = "Törlés";
+            delBtn.className = "delete";
+            delBtn.onclick = (e) => {
+              e.stopPropagation();
+              deleteCar(car.id);
+            };
+            buttons.appendChild(delBtn);
+          }
+
+          card.appendChild(buttons);
+          carList.appendChild(card);
+        });
+      }
+      async function viewDetail(id) {
+        try {
+          const res = await fetch(`${apiBase}/${id}`);
+          if (!res.ok) throw new Error("Hiba a lekérés során!");
+          const car = await res.json();
+          detailContent.innerHTML = `
+          <p><strong>Modell:</strong> ${car.model}</p>
+          <p><strong>Márka:</strong> ${car.brand || "-"}</p>
+          <p><strong>Év:</strong> ${car.year || "-"}</p>
+        `;
+          carDetail.classList.remove("hidden");
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+      function hideDetail() {
+        carDetail.classList.add("hidden");
+      }
+      function showForm(car = null) {
+        carForm.classList.remove("hidden");
+        addCarBtn.classList.add("hidden");
+        if (car) {
+          formTitle.textContent = "Autó szerkesztése";
+          document.getElementById("model").value = car.model;
+          document.getElementById("brand").value = car.brand || "";
+          document.getElementById("year").value = car.year || "";
+          editingId = car.id;
+        } else {
+          formTitle.textContent = "Új autó hozzáadása";
+          document.getElementById("model").value = "";
+          document.getElementById("brand").value = "";
+          document.getElementById("year").value = "";
+          editingId = null;
+        }
+      }
+      function hideForm() {
+        carForm.classList.add("hidden");
+        addCarBtn.classList.remove("hidden");
+        editingId = null;
+      }
+      carForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const carData = {
+          model: document.getElementById("model").value,
+          brand: document.getElementById("brand").value,
+          year: document.getElementById("year").value,
+        };
+        try {
+          let res;
+          if (editingId) {
+            res = await fetch(`${apiBase}/${editingId}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(carData),
+            });
+          } else {
+            res = await fetch(apiBase, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(carData),
+            });
+          }
+          if (!res.ok) throw new Error("Hiba a mentés során!");
+          hideForm();
+          await fetchCars();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+      async function deleteCar(id) {
+        if (!confirm("Biztosan törlöd az autót?")) return;
+        try {
+          const res = await fetch(`${apiBase}/${id}`, { method: "DELETE" });
+          if (!res.ok) throw new Error("Hiba a törlés során!");
+          await fetchCars();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+      addCarBtn.onclick = () => showForm();
+      fetchCars();
+    </script>
+  </body>
+</html>
